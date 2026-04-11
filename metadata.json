@@ -1,0 +1,5 @@
+{
+  "name": "CyberGuard Diagnostic",
+  "description": "A comprehensive cybersecurity diagnostic tool that assesses your digital safety, provides a cyber score, and generates a personalized action plan to improve your security posture.",
+  "requestFramePermissions": []
+}
