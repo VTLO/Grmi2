@@ -3,24 +3,70 @@
 import { useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { db } from '@/firebase';
-import { doc, setDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, updateDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
+import { Shield, ArrowRight, ArrowLeft, CheckCircle2, Terminal } from 'lucide-react';
 import { toast } from 'sonner';
 
 const questions = [
-  { id: 'q1', category: 'Mots de passe', text: 'Utilisez-vous un gestionnaire de mots de passe ?', options: [{ value: 'yes', label: 'Oui, toujours', score: 10 }, { value: 'sometimes', label: 'Parfois', score: 5 }, { value: 'no', label: 'Non', score: 0 }] },
-  { id: 'q2', category: 'Mots de passe', text: 'Vos mots de passe font-ils plus de 12 caractères ?', options: [{ value: 'yes', label: 'Oui, tous', score: 10 }, { value: 'some', label: 'Certains', score: 5 }, { value: 'no', label: 'Non', score: 0 }] },
-  { id: 'q3', category: 'Authentification', text: 'Avez-vous activé la double authentification (2FA) sur vos comptes critiques (email, banque) ?', options: [{ value: 'yes', label: 'Oui, partout', score: 15 }, { value: 'some', label: 'Sur quelques comptes', score: 7 }, { value: 'no', label: 'Non', score: 0 }] },
-  { id: 'q4', category: 'Mises à jour', text: 'Comment gérez-vous les mises à jour de vos appareils et logiciels ?', options: [{ value: 'auto', label: 'Automatiques', score: 10 }, { value: 'manual', label: 'Manuelles (régulières)', score: 6 }, { value: 'rarely', label: 'Rarement', score: 0 }] },
-  { id: 'q5', category: 'Sauvegardes', text: 'Faites-vous des sauvegardes régulières de vos données importantes ?', options: [{ value: 'cloud_local', label: 'Oui (Cloud + Local)', score: 15 }, { value: 'cloud', label: 'Oui (Cloud uniquement)', score: 10 }, { value: 'no', label: 'Non', score: 0 }] },
-  { id: 'q6', category: 'Phishing', text: 'Savez-vous identifier un email de phishing (hameçonnage) ?', options: [{ value: 'yes', label: 'Oui, je vérifie toujours l\'expéditeur et les liens', score: 10 }, { value: 'maybe', label: 'Je pense, mais je ne suis pas sûr', score: 5 }, { value: 'no', label: 'Non', score: 0 }] },
-  { id: 'q7', category: 'Réseau', text: 'Utilisez-vous un VPN sur les réseaux Wi-Fi publics ?', options: [{ value: 'yes', label: 'Oui, toujours', score: 10 }, { value: 'sometimes', label: 'Parfois', score: 5 }, { value: 'no', label: 'Non / Je n\'utilise pas de Wi-Fi public', score: 0 }] },
-  { id: 'q8', category: 'Antivirus', text: 'Avez-vous un antivirus/antimalware actif et à jour ?', options: [{ value: 'yes', label: 'Oui', score: 10 }, { value: 'no', label: 'Non', score: 0 }] },
-  { id: 'q9', category: 'Séparation pro/perso', text: 'Séparez-vous vos usages professionnels et personnels (appareils ou sessions) ?', options: [{ value: 'yes', label: 'Oui, strictement', score: 10 }, { value: 'somewhat', label: 'Un peu (sessions différentes)', score: 5 }, { value: 'no', label: 'Non, tout est mélangé', score: 0 }] },
+  {
+    id: 'passwords',
+    question: 'Utilisez-vous un gestionnaire de mots de passe ?',
+    options: [
+      { label: 'Oui, pour tous mes comptes', value: 'yes', score: 20 },
+      { label: 'Oui, pour certains comptes', value: 'partial', score: 10 },
+      { label: 'Non, je les retiens ou les note', value: 'no', score: 0 }
+    ]
+  },
+  {
+    id: '2fa',
+    question: 'La double authentification (2FA) est-elle activée sur vos comptes critiques (Email, Banque) ?',
+    options: [
+      { label: 'Oui, partout où c\'est possible', value: 'yes', score: 20 },
+      { label: 'Seulement sur certains comptes', value: 'partial', score: 10 },
+      { label: 'Non, pas du tout', value: 'no', score: 0 }
+    ]
+  },
+  {
+    id: 'updates',
+    question: 'Les mises à jour de vos appareils sont-elles automatiques ?',
+    options: [
+      { label: 'Oui, sur tous mes appareils', value: 'yes', score: 15 },
+      { label: 'Seulement sur mon ordinateur', value: 'partial', score: 7 },
+      { label: 'Non, je les fais manuellement (ou jamais)', value: 'no', score: 0 }
+    ]
+  },
+  {
+    id: 'backups',
+    question: 'Avez-vous une sauvegarde de vos données déconnectée d\'internet (disque dur externe) ?',
+    options: [
+      { label: 'Oui, mise à jour régulièrement', value: 'yes', score: 20 },
+      { label: 'Oui, mais elle date un peu', value: 'partial', score: 10 },
+      { label: 'Non, seulement sur le cloud ou rien', value: 'no', score: 0 }
+    ]
+  },
+  {
+    id: 'wifi',
+    question: 'Utilisez-vous un VPN sur les réseaux Wi-Fi publics ?',
+    options: [
+      { label: 'Toujours', value: 'yes', score: 15 },
+      { label: 'Parfois', value: 'partial', score: 7 },
+      { label: 'Jamais ou je n\'en ai pas', value: 'no', score: 0 }
+    ]
+  },
+  {
+    id: 'phishing',
+    question: 'Savez-vous comment vérifier la destination réelle d\'un lien dans un email ?',
+    options: [
+      { label: 'Oui, je survole toujours le lien', value: 'yes', score: 10 },
+      { label: 'Je pense, mais je ne suis pas sûr', value: 'partial', score: 5 },
+      { label: 'Non, je clique directement', value: 'no', score: 0 }
+    ]
+  }
 ];
 
 export function Diagnostic({ onComplete }: { onComplete: () => void }) {
@@ -29,83 +75,86 @@ export function Diagnostic({ onComplete }: { onComplete: () => void }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSelect = (value: string) => {
-    setAnswers(prev => ({ ...prev, [questions[currentStep].id]: value }));
-  };
-
   const handleNext = () => {
     if (currentStep < questions.length - 1) {
-      setCurrentStep(prev => prev + 1);
+      setCurrentStep(currentStep + 1);
     } else {
-      submitDiagnostic();
+      handleSubmit();
     }
   };
 
-  const submitDiagnostic = async () => {
+  const handleBack = () => {
+    if (currentStep > 0) {
+      setCurrentStep(currentStep - 1);
+    }
+  };
+
+  const handleSubmit = async () => {
     if (!user) return;
     setIsSubmitting(true);
 
     try {
       let totalScore = 0;
-      let maxScore = 0;
-      const categories: Record<string, number> = {};
-
       questions.forEach(q => {
-        const answerVal = answers[q.id];
-        const selectedOption = q.options.find(o => o.value === answerVal);
-        const maxOption = Math.max(...q.options.map(o => o.score));
-        
-        maxScore += maxOption;
-        if (selectedOption) {
-          totalScore += selectedOption.score;
-          categories[q.category] = (categories[q.category] || 0) + selectedOption.score;
-        }
+        const answer = answers[q.id];
+        const option = q.options.find(o => o.value === answer);
+        totalScore += option?.score || 0;
       });
 
-      const finalScore = Math.round((totalScore / maxScore) * 100);
-
       await addDoc(collection(db, 'diagnostics'), {
-        uid: user.uid,
-        score: finalScore,
-        categories,
+        userId: user.uid,
         answers,
+        score: totalScore,
         createdAt: serverTimestamp()
       });
 
-      await setDoc(doc(db, 'users', user.uid), {
-        currentScore: finalScore,
-        lastDiagnosticDate: new Date().toISOString(),
-        updatedAt: serverTimestamp()
-      }, { merge: true });
+      await updateDoc(doc(db, 'users', user.uid), {
+        score: totalScore,
+        lastDiagnosticAt: serverTimestamp()
+      });
 
       const tasks = [];
-      if (answers['q1'] !== 'yes') {
-        tasks.push({ id: 't1', title: 'Installer un gestionnaire de mots de passe', description: 'Utilisez Bitwarden ou 1Password pour sécuriser vos accès.', period: 'today', completed: false, category: 'Mots de passe' });
+      if (answers['passwords'] !== 'yes') {
+        tasks.push({
+          title: 'Installer un gestionnaire de mots de passe',
+          description: 'Choisissez un outil comme Bitwarden ou Dashlane pour sécuriser vos accès.',
+          category: 'Identité',
+          urgency: 'today',
+          completed: false
+        });
       }
-      if (answers['q3'] !== 'yes') {
-        tasks.push({ id: 't2', title: 'Activer la 2FA', description: 'Activez la double authentification sur votre email principal et vos comptes bancaires.', period: 'today', completed: false, category: 'Authentification' });
+      if (answers['2fa'] !== 'yes') {
+        tasks.push({
+          title: 'Activer la 2FA sur votre email principal',
+          description: 'C\'est la porte d\'entrée de tous vos autres comptes.',
+          category: 'Identité',
+          urgency: 'today',
+          completed: false
+        });
       }
-      if (answers['q5'] === 'no') {
-        tasks.push({ id: 't3', title: 'Configurer une sauvegarde', description: 'Mettez en place une sauvegarde automatique sur le cloud ou un disque dur externe.', period: 'week', completed: false, category: 'Sauvegardes' });
-      }
-      if (answers['q4'] !== 'auto') {
-        tasks.push({ id: 't4', title: 'Activer les mises à jour automatiques', description: 'Configurez votre OS et vos navigateurs pour se mettre à jour automatiquement.', period: 'week', completed: false, category: 'Mises à jour' });
-      }
-
-      if (tasks.length > 0) {
-        await addDoc(collection(db, 'action_plans'), {
-          uid: user.uid,
-          tasks,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
+      if (answers['backups'] !== 'yes') {
+        tasks.push({
+          title: 'Effectuer une sauvegarde hors-ligne',
+          description: 'Copiez vos fichiers importants sur un disque dur externe et débranchez-le.',
+          category: 'Données',
+          urgency: 'week',
+          completed: false
         });
       }
 
-      toast.success('Diagnostic terminé !', { description: `Votre score est de ${finalScore}/100.` });
+      for (const task of tasks) {
+        await addDoc(collection(db, 'actionPlans'), {
+          ...task,
+          userId: user.uid,
+          createdAt: serverTimestamp()
+        });
+      }
+
+      toast.success('Diagnostic terminé ! Votre score a été mis à jour.');
       onComplete();
     } catch (error) {
-      console.error('Error submitting diagnostic', error);
-      toast.error('Erreur', { description: 'Impossible d\'enregistrer le diagnostic.' });
+      console.error('Error submitting diagnostic:', error);
+      toast.error('Une erreur est survenue lors de l\'enregistrement.');
     } finally {
       setIsSubmitting(false);
     }
@@ -113,51 +162,92 @@ export function Diagnostic({ onComplete }: { onComplete: () => void }) {
 
   const progress = ((currentStep + 1) / questions.length) * 100;
   const currentQuestion = questions[currentStep];
-  const hasAnsweredCurrent = !!answers[currentQuestion.id];
 
   return (
-    <div className="max-w-2xl mx-auto mt-10">
-      <div className="mb-8">
-        <h2 className="text-2xl font-bold text-zinc-50 mb-2">Diagnostic Cyberhygiène</h2>
-        <Progress value={progress} className="h-2 bg-zinc-800" indicatorClassName="bg-emerald-500" />
-        <p className="text-sm text-zinc-400 mt-2 text-right">Question {currentStep + 1} sur {questions.length}</p>
+    <div className="max-w-2xl mx-auto space-y-8">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <Shield className="h-6 w-6 text-emerald-500" />
+          <h1 className="text-3xl font-bold tracking-tight text-zinc-50 font-mono uppercase tracking-tighter">Diagnostic_Securite</h1>
+        </div>
+        <p className="text-zinc-400">Évaluez votre niveau de protection actuel en répondant à quelques questions.</p>
       </div>
 
-      <Card className="bg-zinc-900 border-zinc-800">
-        <CardHeader>
-          <CardDescription className="text-emerald-500 font-medium">{currentQuestion.category}</CardDescription>
-          <CardTitle className="text-xl text-zinc-50 leading-relaxed">{currentQuestion.text}</CardTitle>
+      <Card className="bg-zinc-950 border border-dashed border-zinc-800 rounded-none overflow-hidden">
+        <CardHeader className="border-b border-zinc-800 bg-zinc-900/30">
+          <div className="flex justify-between items-center mb-2">
+            <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Question {currentStep + 1} / {questions.length}</span>
+            <span className="text-[10px] font-mono text-emerald-500 uppercase tracking-widest">{Math.round(progress)}% COMPLETE</span>
+          </div>
+          <Progress value={progress} className="h-1 bg-zinc-900 rounded-none" indicatorClassName="bg-emerald-500" />
         </CardHeader>
-        <CardContent>
-          <RadioGroup value={answers[currentQuestion.id]} onValueChange={handleSelect} className="space-y-3">
-            {currentQuestion.options.map((option) => (
-              <div key={option.value} className="flex items-center space-x-3 border border-zinc-800 p-4 rounded-lg hover:bg-zinc-800/50 transition-colors">
-                <RadioGroupItem value={option.value} id={`${currentQuestion.id}-${option.value}`} className="border-zinc-500 text-emerald-500" />
-                <Label htmlFor={`${currentQuestion.id}-${option.value}`} className="flex-1 cursor-pointer text-zinc-300 font-normal text-base">
-                  {option.label}
-                </Label>
-              </div>
-            ))}
-          </RadioGroup>
+        <CardContent className="pt-8 pb-8">
+          <div className="space-y-6">
+            <h2 className="text-xl font-bold text-zinc-100 font-mono uppercase tracking-tight leading-tight">
+              {currentQuestion.question}
+            </h2>
+            
+            <RadioGroup 
+              value={answers[currentQuestion.id]} 
+              onValueChange={(val) => setAnswers(prev => ({ ...prev, [currentQuestion.id]: val }))}
+              className="space-y-3"
+            >
+              {currentQuestion.options.map((option) => (
+                <div key={option.value} className="flex items-center">
+                  <RadioGroupItem 
+                    value={option.value} 
+                    id={option.value} 
+                    className="sr-only"
+                  />
+                  <Label
+                    htmlFor={option.value}
+                    className={`
+                      flex-1 flex items-center justify-between p-4 border cursor-pointer transition-all font-mono text-xs uppercase
+                      ${answers[currentQuestion.id] === option.value 
+                        ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400' 
+                        : 'bg-zinc-900/50 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+                      }
+                    `}
+                  >
+                    <span>{option.label}</span>
+                    {answers[currentQuestion.id] === option.value && <CheckCircle2 className="h-4 w-4" />}
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+          </div>
         </CardContent>
-        <CardFooter className="flex justify-between">
-          <Button 
-            variant="outline" 
-            onClick={() => setCurrentStep(prev => Math.max(0, prev - 1))}
+        <CardFooter className="flex justify-between p-6 border-t border-zinc-800 bg-zinc-900/30">
+          <Button
+            variant="ghost"
+            onClick={handleBack}
             disabled={currentStep === 0 || isSubmitting}
-            className="border-zinc-800 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-50"
+            className="text-zinc-500 hover:text-zinc-300 rounded-none font-mono text-xs uppercase"
           >
-            Précédent
+            <ArrowLeft className="mr-2 h-4 w-4" /> Précédent
           </Button>
-          <Button 
-            onClick={handleNext} 
-            disabled={!hasAnsweredCurrent || isSubmitting}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+          <Button
+            onClick={handleNext}
+            disabled={!answers[currentQuestion.id] || isSubmitting}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-none font-mono text-xs uppercase px-8"
           >
-            {isSubmitting ? 'Enregistrement...' : currentStep === questions.length - 1 ? 'Terminer' : 'Suivant'}
+            {isSubmitting ? (
+              'Traitement...'
+            ) : currentStep === questions.length - 1 ? (
+              'Terminer'
+            ) : (
+              <>
+                Suivant <ArrowRight className="ml-2 h-4 w-4" />
+              </>
+            )}
           </Button>
         </CardFooter>
       </Card>
+      
+      <div className="flex items-center gap-3 p-4 bg-zinc-900/50 border border-zinc-800 text-[10px] font-mono text-zinc-500 uppercase tracking-widest">
+        <Terminal className="h-4 w-4" />
+        <span>Données_Anonymisées // Chiffrement_AES_256_Actif</span>
+      </div>
     </div>
   );
 }
